@@ -61,18 +61,39 @@ function getMeetingFormData(formData: FormData) {
   };
 }
 
-// SAFE JSON PARSER
+// PARSE JSON OR ACCEPT NORMAL TEXT
 function parseJsonField(
   value: string | undefined,
   fallback: unknown,
   fieldName: string
 ) {
-  if (!value?.trim()) return fallback;
+  if (!value?.trim()) {
+    return fallback;
+  }
 
   try {
     return JSON.parse(value);
   } catch {
-    throw new Error(`${fieldName} contains invalid JSON.`);
+    // Allow ordinary text for announcements
+    if (fieldName === 'Announcements') {
+      return value
+        .split('\n')
+        .map((item) => item.trim())
+        .filter(Boolean);
+    }
+
+    // Allow ordinary text for ward business
+    if (fieldName === 'Ward business') {
+      return value
+        .split('\n')
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .map((description) => ({ description }));
+    }
+
+    throw new Error(
+      `${fieldName} must contain valid JSON.`
+    );
   }
 }
 
@@ -142,7 +163,6 @@ export async function createMeeting(
   prevState: MeetingFormState,
   formData: FormData
 ): Promise<MeetingFormState> {
-
   const validated = validateMeeting(formData);
 
   if (!validated.success) {
@@ -160,7 +180,7 @@ export async function createMeeting(
     return {
       message: error instanceof Error
         ? error.message
-        : 'Invalid JSON data.',
+        : 'Invalid form data.',
     };
   }
 
@@ -168,11 +188,15 @@ export async function createMeeting(
     const newMeeting = await addMeeting(meetingData);
 
     if (!newMeeting?.id) {
-      throw new Error('Meeting was not returned by the database.');
+      throw new Error(
+        'Meeting was not returned by the database.'
+      );
     }
 
-    console.log('Meeting created successfully:', newMeeting.id);
-
+    console.log(
+      'Meeting created successfully:',
+      newMeeting.id
+    );
   } catch (error) {
     console.error('CREATE MEETING DATABASE ERROR:', error);
 
@@ -185,6 +209,7 @@ export async function createMeeting(
 
   revalidatePath(MEETINGS_PATH);
   revalidatePath('/meetings');
+  revalidatePath('/meetings/current');
 
   redirect(MEETINGS_PATH);
 }
@@ -195,9 +220,10 @@ export async function updateMeeting(
   prevState: MeetingFormState,
   formData: FormData
 ): Promise<MeetingFormState> {
-
   if (!Number.isSafeInteger(id) || id <= 0) {
-    return { message: 'Invalid meeting ID.' };
+    return {
+      message: 'Invalid meeting ID.',
+    };
   }
 
   const validated = validateMeeting(formData);
@@ -217,7 +243,7 @@ export async function updateMeeting(
     return {
       message: error instanceof Error
         ? error.message
-        : 'Invalid JSON data.',
+        : 'Invalid form data.',
     };
   }
 
@@ -225,11 +251,12 @@ export async function updateMeeting(
     const updated = await updateMeetingDB(id, meetingData);
 
     if (!updated) {
-      return { message: 'Meeting not found.' };
+      return {
+        message: 'Meeting not found.',
+      };
     }
 
     console.log('Meeting updated successfully:', id);
-
   } catch (error) {
     console.error('UPDATE MEETING DATABASE ERROR:', error);
 
@@ -242,13 +269,13 @@ export async function updateMeeting(
 
   revalidatePath(MEETINGS_PATH);
   revalidatePath('/meetings');
+  revalidatePath('/meetings/current');
 
   redirect(MEETINGS_PATH);
 }
 
 // DELETE MEETING
 export async function deleteMeeting(id: number) {
-
   if (!Number.isSafeInteger(id) || id <= 0) {
     throw new Error('Invalid meeting ID.');
   }
@@ -261,7 +288,6 @@ export async function deleteMeeting(id: number) {
     }
 
     console.log('Meeting deleted successfully:', id);
-
   } catch (error) {
     console.error('DELETE MEETING DATABASE ERROR:', error);
 
@@ -274,6 +300,7 @@ export async function deleteMeeting(id: number) {
 
   revalidatePath(MEETINGS_PATH);
   revalidatePath('/meetings');
+  revalidatePath('/meetings/current');
 
   redirect(MEETINGS_PATH);
 }
