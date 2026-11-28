@@ -23,12 +23,13 @@ export interface WardBusinessItem {
 export interface SacramentMeeting {
   id: number;
   date: string; // YYYY-MM-DD
+
   meetingType: MeetingType;
 
   presiding: string;
   conducting: string;
 
-  announcements?: string[];
+  announcements?: string[] | null;
 
   openingHymn?: Hymn | null;
   openingPrayer: string;
@@ -42,4 +43,36 @@ export interface SacramentMeeting {
 
   closingHymn?: Hymn | null;
   closingPrayer: string;
+}
+
+// Data used when creating a meeting.
+// ID is generated automatically by PostgreSQL.
+export type CreateMeetingInput = Omit<
+  SacramentMeeting,
+  "id"
+>;
+
+// Data used when updating a meeting.
+export type UpdateMeetingInput = Partial<
+  CreateMeetingInput
+>;
+
+// Server Action response state.
+export interface MeetingFormState {
+  message?: string;
+  errors?: {
+    date?: string[];
+    meetingType?: string[];
+    presiding?: string[];
+    conducting?: string[];
+    announcements?: string[];
+    openingHymn?: string[];
+    openingPrayer?: string[];
+    wardBusiness?: string[];
+    stakeBusiness?: string[];
+    sacramentHymn?: string[];
+    speakers?: string[];
+    closingHymn?: string[];
+    closingPrayer?: string[];
+  };
 }

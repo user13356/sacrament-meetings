@@ -96,7 +96,7 @@ export async function getMeetingById(
   return (rows[0] as unknown as SacramentMeeting) ?? null;
 }
 
-
+// GET MEETING BY DATE
 export async function getMeetingByDate(
   date: string
 ): Promise<SacramentMeeting | null> {
@@ -124,30 +124,153 @@ export async function getMeetingByDate(
   return (rows[0] as unknown as SacramentMeeting) ?? null;
 }
 
-
-// MUTATIONS - TO BE IMPLEMENTED IN WEEK 04
-
+// CREATE MEETING
 export async function addMeeting(
-  _data: Omit<SacramentMeeting, "id">
+  data: Omit<SacramentMeeting, 'id'>
 ): Promise<SacramentMeeting> {
-  throw new Error(
-    "addMeeting: database implementation coming in Week 04"
-  );
+  const rows = await sql`
+    INSERT INTO meetings (
+      date,
+      meeting_type,
+      presiding,
+      conducting,
+      announcements,
+      opening_hymn,
+      opening_prayer,
+      ward_business,
+      stake_business,
+      sacrament_hymn,
+      speakers,
+      closing_hymn,
+      closing_prayer
+    )
+    VALUES (
+      ${data.date}::date,
+      ${data.meetingType},
+      ${data.presiding},
+      ${data.conducting},
+      ${JSON.stringify(data.announcements ?? [])}::jsonb,
+      ${data.openingHymn ? JSON.stringify(data.openingHymn) : null}::jsonb,
+      ${data.openingPrayer},
+      ${data.wardBusiness ? JSON.stringify(data.wardBusiness) : null}::jsonb,
+      ${data.stakeBusiness},
+      ${data.sacramentHymn ? JSON.stringify(data.sacramentHymn) : null}::jsonb,
+      ${data.speakers ? JSON.stringify(data.speakers) : null}::jsonb,
+      ${data.closingHymn ? JSON.stringify(data.closingHymn) : null}::jsonb,
+      ${data.closingPrayer}
+    )
+    RETURNING
+      id,
+      to_char(date, 'YYYY-MM-DD') AS "date",
+      meeting_type AS "meetingType",
+      presiding,
+      conducting,
+      announcements,
+      opening_hymn AS "openingHymn",
+      opening_prayer AS "openingPrayer",
+      ward_business AS "wardBusiness",
+      stake_business AS "stakeBusiness",
+      sacrament_hymn AS "sacramentHymn",
+      speakers,
+      closing_hymn AS "closingHymn",
+      closing_prayer AS "closingPrayer"
+  `;
+
+  return rows[0] as unknown as SacramentMeeting;
 }
 
+// UPDATE MEETING
 export async function updateMeeting(
-  _id: number,
-  _updates: Partial<SacramentMeeting>
+  id: number,
+  updates: Partial<Omit<SacramentMeeting, 'id'>>
 ): Promise<SacramentMeeting | null> {
-  throw new Error(
-    "updateMeeting: database implementation coming in Week 04"
-  );
+  const rows = await sql`
+    UPDATE meetings
+    SET
+      date = COALESCE(${updates.date ?? null}::date, date),
+      meeting_type = COALESCE(${updates.meetingType ?? null}, meeting_type),
+      presiding = COALESCE(${updates.presiding ?? null}, presiding),
+      conducting = COALESCE(${updates.conducting ?? null}, conducting),
+
+      announcements = COALESCE(
+        ${updates.announcements === undefined
+      ? null
+      : JSON.stringify(updates.announcements)}::jsonb,
+        announcements
+      ),
+
+      opening_hymn = COALESCE(
+        ${updates.openingHymn === undefined || updates.openingHymn === null
+      ? null
+      : JSON.stringify(updates.openingHymn)}::jsonb,
+        opening_hymn
+      ),
+
+      opening_prayer = COALESCE(${updates.openingPrayer ?? null}, opening_prayer),
+
+      ward_business = COALESCE(
+        ${updates.wardBusiness === undefined || updates.wardBusiness === null
+      ? null
+      : JSON.stringify(updates.wardBusiness)}::jsonb,
+        ward_business
+      ),
+
+      stake_business = COALESCE(${updates.stakeBusiness ?? null}, stake_business),
+
+      sacrament_hymn = COALESCE(
+        ${updates.sacramentHymn === undefined || updates.sacramentHymn === null
+      ? null
+      : JSON.stringify(updates.sacramentHymn)}::jsonb,
+        sacrament_hymn
+      ),
+
+      speakers = COALESCE(
+        ${updates.speakers === undefined || updates.speakers === null
+      ? null
+      : JSON.stringify(updates.speakers)}::jsonb,
+        speakers
+      ),
+
+      closing_hymn = COALESCE(
+        ${updates.closingHymn === undefined || updates.closingHymn === null
+      ? null
+      : JSON.stringify(updates.closingHymn)}::jsonb,
+        closing_hymn
+      ),
+
+      closing_prayer = COALESCE(${updates.closingPrayer ?? null}, closing_prayer)
+
+    WHERE id = ${id}
+
+    RETURNING
+      id,
+      to_char(date, 'YYYY-MM-DD') AS "date",
+      meeting_type AS "meetingType",
+      presiding,
+      conducting,
+      announcements,
+      opening_hymn AS "openingHymn",
+      opening_prayer AS "openingPrayer",
+      ward_business AS "wardBusiness",
+      stake_business AS "stakeBusiness",
+      sacrament_hymn AS "sacramentHymn",
+      speakers,
+      closing_hymn AS "closingHymn",
+      closing_prayer AS "closingPrayer"
+  `;
+
+  return (rows[0] as unknown as SacramentMeeting) ?? null;
 }
 
+// DELETE MEETING
 export async function deleteMeeting(
-  _id: number
+  id: number
 ): Promise<boolean> {
-  throw new Error(
-    "deleteMeeting: database implementation coming in Week 04"
-  );
+  const rows = await sql`
+    DELETE FROM meetings
+    WHERE id = ${id}
+    RETURNING id
+  `;
+
+  return rows.length > 0;
 }

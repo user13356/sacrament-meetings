@@ -1,6 +1,7 @@
 
-import { redirect } from "next/navigation";
-import { getMeetingByDate } from "@/lib/meetings-db";
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { getMeetingByDate } from '@/lib/meetings-db';
 
 export default async function CurrentMeetingPage() {
   const today = new Date();
@@ -11,9 +12,9 @@ export default async function CurrentMeetingPage() {
 
   const sundayDate = [
     sunday.getFullYear(),
-    String(sunday.getMonth() + 1).padStart(2, "0"),
-    String(sunday.getDate()).padStart(2, "0"),
-  ].join("-");
+    String(sunday.getMonth() + 1).padStart(2, '0'),
+    String(sunday.getDate()).padStart(2, '0'),
+  ].join('-');
 
   const meeting = await getMeetingByDate(sundayDate);
 
@@ -28,12 +29,12 @@ export default async function CurrentMeetingPage() {
           There is no sacrament meeting program recorded for this Sunday.
         </p>
 
-        <a
+        <Link
           href="/meetings"
           className="mt-6 inline-block rounded-lg bg-blue-600 px-5 py-3 text-white hover:bg-blue-700"
         >
           View All Meetings
-        </a>
+        </Link>
       </section>
     );
   }
