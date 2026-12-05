@@ -15,16 +15,28 @@ export const {
 } = NextAuth({
   ...authConfig,
 
-  // Authentication secret
   secret: process.env.AUTH_SECRET,
+  trustHost: true,
 
-  // Use JWT sessions
   session: {
     strategy: 'jwt',
   },
 
   providers: [
     Credentials({
+      name: 'Credentials',
+
+      credentials: {
+        email: {
+          label: 'Email',
+          type: 'email',
+        },
+        password: {
+          label: 'Password',
+          type: 'password',
+        },
+      },
+
       async authorize(credentials) {
         const parsed = z
           .object({
@@ -39,32 +51,40 @@ export const {
 
         const { email, password } = parsed.data;
 
-        const user = await getUserByEmail(email);
+        try {
+          const user = await getUserByEmail(email);
 
-        if (!user) {
-          return null;
+          if (!user) {
+            return null;
+          }
+
+          const passwordsMatch = await bcrypt.compare(
+            password,
+            user.passwordHash
+          );
+
+          if (!passwordsMatch) {
+            return null;
+          }
+
+          return {
+            id: String(user.id),
+            name: user.name,
+            email: user.email,
+            role: user.role,
+          };
+        } catch (error) {
+          console.error(
+            'AUTHENTICATION DATABASE ERROR:',
+            error
+          );
+
+          throw error;
         }
-
-        const passwordsMatch = await bcrypt.compare(
-          password,
-          user.passwordHash
-        );
-
-        if (!passwordsMatch) {
-          return null;
-        }
-
-        return {
-          id: String(user.id),
-          name: user.name,
-          email: user.email,
-          role: user.role,
-        };
       },
     }),
   ],
 
-  // Store user ID and role in JWT
   callbacks: {
     ...authConfig.callbacks,
 
@@ -77,11 +97,12 @@ export const {
       return token;
     },
 
-    // Expose user ID and role in session
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.id as string;
-        session.user.role = token.role as 'admin' | 'member';
+        session.user.role = token.role as
+          | 'admin'
+          | 'member';
       }
 
       return session;
