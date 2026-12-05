@@ -19,8 +19,13 @@ export default function MeetingsLayout({
           </Link>
 
           <div className="flex gap-6 text-sm">
-            <Link href="/meetings">All Meetings</Link>
-            <Link href="/meetings/current">Current Meeting</Link>
+            <Link href="/meetings">
+              All Meetings
+            </Link>
+
+            <Link href="/meetings/current">
+              Current Meeting
+            </Link>
           </div>
         </div>
       </nav>

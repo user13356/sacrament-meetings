@@ -1,32 +1,26 @@
 
-import Link from "next/link";
-import type { ReactNode } from "react";
+import { redirect } from 'next/navigation';
+import { auth } from '@/auth';
+import type { ReactNode } from 'react';
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: {
   children: ReactNode;
 }) {
+  const session = await auth();
+
+  if (!session?.user) {
+    redirect('/login');
+  }
+
+  if (session.user.role !== 'admin') {
+    redirect('/meetings');
+  }
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="border-b bg-white px-6 py-4">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <h1 className="text-xl font-bold">
-            Meeting Administration
-          </h1>
-
-          <Link
-            href="/meetings"
-            className="text-sm text-blue-600"
-          >
-            Back to Meetings
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl p-6">
-        {children}
-      </main>
+    <div className="min-h-screen">
+      {children}
     </div>
   );
 }

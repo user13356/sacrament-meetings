@@ -1,9 +1,8 @@
 
 'use server';
 
-import { z } from 'zod';
-import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
+import { signIn, auth } from '@/auth';
+import { AuthError } from 'next-auth';
 
 import {
   addMeeting,
@@ -11,11 +10,45 @@ import {
   deleteMeeting as deleteMeetingDB,
 } from './meetings-db';
 
+import { z } from 'zod';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+
+
+
 import type { MeetingFormState } from './types';
 
 const MEETINGS_PATH = '/admin/meetings';
 
+// ==========================================
+// LOGIN AUTHENTICATION
+// ==========================================
+
+export async function authenticate(
+  prevState: string | undefined,
+  formData: FormData,
+): Promise<string | undefined> {
+  try {
+    await signIn('credentials', formData);
+  } catch (error) {
+    if (error instanceof AuthError) {
+      switch (error.type) {
+        case 'CredentialsSignin':
+          return 'Invalid email or password.';
+        default:
+          return 'Something went wrong. Please try again.';
+      }
+    }
+
+    // Preserve Next.js redirects
+    throw error;
+  }
+}
+
+// ==========================================
 // VALIDATION SCHEMA
+// ==========================================
+
 const MeetingFormSchema = z.object({
   date: z.string().min(1, 'Meeting date is required'),
 
@@ -42,26 +75,59 @@ const MeetingFormSchema = z.object({
   closingPrayer: z.string().min(1, 'Closing prayer is required'),
 });
 
+// ==========================================
+// ADMINISTRATOR AUTHORIZATION
+// ==========================================
+
+async function requireAdmin() {
+  const session = await auth();
+
+  if (!session?.user) {
+    throw new Error(
+      'Unauthorized: Please sign in first.'
+    );
+  }
+
+  if (session.user.role !== 'admin') {
+    throw new Error(
+      'Forbidden: Administrator access required.'
+    );
+  }
+
+  return session;
+}
+
+// ==========================================
 // READ FORM DATA
+// ==========================================
+
 function getMeetingFormData(formData: FormData) {
+  function getString(name: string): string {
+    const value = formData.get(name);
+    return typeof value === 'string' ? value : '';
+  }
+
   return {
-    date: formData.get('date'),
-    meetingType: formData.get('meetingType'),
-    presiding: formData.get('presiding'),
-    conducting: formData.get('conducting'),
-    announcements: formData.get('announcements'),
-    openingHymn: formData.get('openingHymn'),
-    openingPrayer: formData.get('openingPrayer'),
-    wardBusiness: formData.get('wardBusiness'),
-    stakeBusiness: formData.get('stakeBusiness') === 'true',
-    sacramentHymn: formData.get('sacramentHymn'),
-    speakers: formData.get('speakers'),
-    closingHymn: formData.get('closingHymn'),
-    closingPrayer: formData.get('closingPrayer'),
+    date: getString('date'),
+    meetingType: getString('meetingType'),
+    presiding: getString('presiding'),
+    conducting: getString('conducting'),
+    announcements: getString('announcements'),
+    openingHymn: getString('openingHymn'),
+    openingPrayer: getString('openingPrayer'),
+    wardBusiness: getString('wardBusiness'),
+    stakeBusiness: getString('stakeBusiness') === 'true',
+    sacramentHymn: getString('sacramentHymn'),
+    speakers: getString('speakers'),
+    closingHymn: getString('closingHymn'),
+    closingPrayer: getString('closingPrayer'),
   };
 }
 
+// ==========================================
 // PARSE JSON OR ACCEPT NORMAL TEXT
+// ==========================================
+
 function parseJsonField(
   value: string | undefined,
   fallback: unknown,
@@ -74,7 +140,6 @@ function parseJsonField(
   try {
     return JSON.parse(value);
   } catch {
-    // Allow ordinary text for announcements
     if (fieldName === 'Announcements') {
       return value
         .split('\n')
@@ -82,7 +147,6 @@ function parseJsonField(
         .filter(Boolean);
     }
 
-    // Allow ordinary text for ward business
     if (fieldName === 'Ward business') {
       return value
         .split('\n')
@@ -97,7 +161,10 @@ function parseJsonField(
   }
 }
 
+// ==========================================
 // PREPARE DATABASE DATA
+// ==========================================
+
 function prepareMeetingData(
   data: z.infer<typeof MeetingFormSchema>
 ) {
@@ -151,18 +218,36 @@ function prepareMeetingData(
   };
 }
 
+// ==========================================
 // VALIDATE FORM
+// ==========================================
+
 function validateMeeting(formData: FormData) {
   return MeetingFormSchema.safeParse(
     getMeetingFormData(formData)
   );
 }
 
+// ==========================================
 // CREATE MEETING
+// ==========================================
+
 export async function createMeeting(
   prevState: MeetingFormState,
   formData: FormData
 ): Promise<MeetingFormState> {
+
+  // Only administrators can create meetings
+  try {
+    await requireAdmin();
+  } catch (error) {
+    return {
+      message: error instanceof Error
+        ? error.message
+        : 'Administrator access required.',
+    };
+  }
+
   const validated = validateMeeting(formData);
 
   if (!validated.success) {
@@ -214,12 +299,27 @@ export async function createMeeting(
   redirect(MEETINGS_PATH);
 }
 
+// ==========================================
 // UPDATE MEETING
+// ==========================================
+
 export async function updateMeeting(
   id: number,
   prevState: MeetingFormState,
   formData: FormData
 ): Promise<MeetingFormState> {
+
+  // Only administrators can update meetings
+  try {
+    await requireAdmin();
+  } catch (error) {
+    return {
+      message: error instanceof Error
+        ? error.message
+        : 'Administrator access required.',
+    };
+  }
+
   if (!Number.isSafeInteger(id) || id <= 0) {
     return {
       message: 'Invalid meeting ID.',
@@ -274,8 +374,15 @@ export async function updateMeeting(
   redirect(MEETINGS_PATH);
 }
 
+// ==========================================
 // DELETE MEETING
+// ==========================================
+
 export async function deleteMeeting(id: number) {
+
+  // Only administrators can delete meetings
+  await requireAdmin();
+
   if (!Number.isSafeInteger(id) || id <= 0) {
     throw new Error('Invalid meeting ID.');
   }
